@@ -16,12 +16,7 @@ class ImageUploadService {
     }
 
     init() {
-        // Check if Cloudinary is enabled and configured
-        if (this.cloudinaryConfig.enabled && 
-            this.cloudinaryConfig.cloudName && 
-            this.cloudinaryConfig.cloudName !== 'YOUR_CLOUD_NAME' &&
-            this.cloudinaryConfig.uploadPreset && 
-            this.cloudinaryConfig.uploadPreset !== 'YOUR_UPLOAD_PRESET') {
+        if (window.isCloudinaryConfigured && window.isCloudinaryConfigured()) {
             this.isConfigured = true;
             this.log('Cloudinary service initialized successfully');
         } else {
@@ -46,14 +41,12 @@ class ImageUploadService {
     validateImageFile(file) {
         const validation = this.config.validation || {};
         
-        // Check file type
         const allowedTypes = validation.allowedTypes || ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
         if (!allowedTypes.includes(file.type)) {
             throw new Error(`Invalid file type. Allowed types: ${allowedTypes.join(', ')}`);
         }
 
-        // Check file size
-        const maxSize = validation.maxFileSize || 10 * 1024 * 1024; // 10MB default
+        const maxSize = validation.maxFileSize || 10 * 1024 * 1024;
         if (file.size > maxSize) {
             throw new Error(`File too large. Maximum size: ${this.formatFileSize(maxSize)}`);
         }
@@ -62,11 +55,59 @@ class ImageUploadService {
     }
 
     /**
+     * Build FormData payload for Cloudinary upload
+     */
+    _buildFormData(file, type) {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('upload_preset', this.cloudinaryConfig.uploadPreset);
+
+        if (this.cloudinaryConfig.folder) {
+            formData.append('folder', this.cloudinaryConfig.folder);
+        }
+
+        formData.append('tags', `tryon,${type},frontend-upload`);
+        return formData;
+    }
+
+    /**
+     * Build a normalized result object from Cloudinary response
+     */
+    _buildUploadResult(result, type) {
+        return {
+            url: result.secure_url,
+            publicId: result.public_id,
+            width: result.width,
+            height: result.height,
+            format: result.format,
+            bytes: result.bytes,
+            type: type
+        };
+    }
+
+    /**
+     * Store the uploaded URL by image type
+     */
+    _storeUploadedUrl(url, type) {
+        if (type === 'subject') {
+            this.uploadedImages.subjectImageUrl = url;
+        } else if (type === 'clothing') {
+            this.uploadedImages.clothingImageUrl = url;
+        }
+    }
+
+    /**
+     * Cloudinary upload URL
+     */
+    _getUploadUrl() {
+        return `https://api.cloudinary.com/v1_1/${this.cloudinaryConfig.cloudName}/image/upload`;
+    }
+
+    /**
      * Upload image to Cloudinary
      */
     async uploadImage(file, type = 'image') {
         try {
-            // Validate file first
             this.validateImageFile(file);
 
             if (!this.isConfigured) {
@@ -75,17 +116,8 @@ class ImageUploadService {
 
             this.log(`Starting upload for ${type}:`, file.name);
 
-            // Create FormData for Cloudinary upload
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('upload_preset', this.cloudinaryConfig.uploadPreset);
-            
-            // Optional: Add folder organization
-            if (this.cloudinaryConfig.folder) {
-                formData.append('folder', this.cloudinaryConfig.folder);
-            }
+            const formData = this._buildFormData(file, type);
 
-            // Optional: Add transformation parameters
             if (this.cloudinaryConfig.transformation) {
                 const transformation = this.cloudinaryConfig.transformation;
                 if (transformation.quality) {
@@ -96,13 +128,7 @@ class ImageUploadService {
                 }
             }
 
-            // Add tags for organization
-            formData.append('tags', `tryon,${type},frontend-upload`);
-
-            // Upload to Cloudinary
-            const uploadUrl = `https://api.cloudinary.com/v1_1/${this.cloudinaryConfig.cloudName}/image/upload`;
-            
-            const response = await fetch(uploadUrl, {
+            const response = await fetch(this._getUploadUrl(), {
                 method: 'POST',
                 body: formData
             });
@@ -113,25 +139,11 @@ class ImageUploadService {
             }
 
             const result = await response.json();
-            
-            // Store the uploaded URL
-            if (type === 'subject') {
-                this.uploadedImages.subjectImageUrl = result.secure_url;
-            } else if (type === 'clothing') {
-                this.uploadedImages.clothingImageUrl = result.secure_url;
-            }
 
+            this._storeUploadedUrl(result.secure_url, type);
             this.log(`Upload successful for ${type}:`, result.secure_url);
-            
-            return {
-                url: result.secure_url,
-                publicId: result.public_id,
-                width: result.width,
-                height: result.height,
-                format: result.format,
-                bytes: result.bytes,
-                type: type
-            };
+
+            return this._buildUploadResult(result, type);
 
         } catch (error) {
             this.logError(`Upload failed for ${type}:`, error);
@@ -151,19 +163,10 @@ class ImageUploadService {
             }
 
             return new Promise((resolve, reject) => {
-                const formData = new FormData();
-                formData.append('file', file);
-                formData.append('upload_preset', this.cloudinaryConfig.uploadPreset);
-                
-                if (this.cloudinaryConfig.folder) {
-                    formData.append('folder', this.cloudinaryConfig.folder);
-                }
-                
-                formData.append('tags', `tryon,${type},frontend-upload`);
+                const formData = this._buildFormData(file, type);
 
                 const xhr = new XMLHttpRequest();
                 
-                // Track upload progress
                 xhr.upload.addEventListener('progress', (e) => {
                     if (e.lengthComputable && onProgress) {
                         const percentComplete = (e.loaded / e.total) * 100;
@@ -176,24 +179,10 @@ class ImageUploadService {
                         try {
                             const result = JSON.parse(xhr.responseText);
                             
-                            // Store the uploaded URL
-                            if (type === 'subject') {
-                                this.uploadedImages.subjectImageUrl = result.secure_url;
-                            } else if (type === 'clothing') {
-                                this.uploadedImages.clothingImageUrl = result.secure_url;
-                            }
-
+                            this._storeUploadedUrl(result.secure_url, type);
                             this.log(`Upload successful for ${type}:`, result.secure_url);
-                            
-                            resolve({
-                                url: result.secure_url,
-                                publicId: result.public_id,
-                                width: result.width,
-                                height: result.height,
-                                format: result.format,
-                                bytes: result.bytes,
-                                type: type
-                            });
+
+                            resolve(this._buildUploadResult(result, type));
                         } catch (parseError) {
                             reject(new Error('Failed to parse upload response'));
                         }
@@ -206,8 +195,7 @@ class ImageUploadService {
                     reject(new Error('Upload failed due to network error'));
                 });
 
-                const uploadUrl = `https://api.cloudinary.com/v1_1/${this.cloudinaryConfig.cloudName}/image/upload`;
-                xhr.open('POST', uploadUrl);
+                xhr.open('POST', this._getUploadUrl());
                 xhr.send(formData);
             });
 

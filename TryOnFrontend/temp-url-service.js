@@ -19,7 +19,6 @@ class TempUrlService {
                 reader.onload = (e) => {
                     const dataUrl = e.target.result;
                     
-                    // Store the data URL
                     this.uploadedImages.set(type, dataUrl);
                     
                     console.log(`[TempUrlService] Created temporary URL for ${type}`);
@@ -49,7 +48,6 @@ class TempUrlService {
      * Upload with progress simulation
      */
     async uploadImageWithProgress(file, type = 'image', onProgress = null) {
-        // Simulate progress for consistency with other services
         if (onProgress) {
             const intervals = [20, 40, 60, 80, 100];
             for (let i = 0; i < intervals.length; i++) {
@@ -84,40 +82,30 @@ class TempUrlService {
      * Check if service is available
      */
     isAvailable() {
-        return true; // Always available as fallback
+        return true;
     }
 }
 
-// Make service available globally
 window.TempUrlService = TempUrlService;
 
 /**
- * Enhanced ImageUploadService with fallback support
+ * Enhanced ImageUploadService with fallback support.
+ * Uses window.getCurrentUploadService() from config.js
+ * instead of re-implementing service determination.
  */
 class EnhancedImageUploadService extends ImageUploadService {
     constructor() {
         super();
         this.tempUrlService = new TempUrlService();
-        this.currentService = this.determineService();
-        
-        console.log(`[EnhancedImageUploadService] Using service: ${this.currentService}`);
-    }
+        this.currentService = window.getCurrentUploadService
+            ? window.getCurrentUploadService()
+            : (this.isConfigured ? 'cloudinary' : 'fallback');
 
-    determineService() {
-        if (this.isConfigured) {
-            return 'cloudinary';
-        } else if (window.IMAGE_UPLOAD_CONFIG?.customBackend?.enabled) {
-            return 'custom-backend';
-        } else if (window.IMAGE_UPLOAD_CONFIG?.imgur?.enabled) {
-            return 'imgur';
-        } else {
-            return 'temp-url';
-        }
+        console.log(`[EnhancedImageUploadService] Using service: ${this.currentService}`);
     }
 
     async uploadImage(file, type = 'image') {
         try {
-            // Try primary service first
             if (this.currentService === 'cloudinary' && this.isConfigured) {
                 return await super.uploadImage(file, type);
             } else if (this.currentService === 'custom-backend') {
@@ -125,7 +113,6 @@ class EnhancedImageUploadService extends ImageUploadService {
             } else if (this.currentService === 'imgur') {
                 return await this.uploadToImgur(file, type);
             } else {
-                // Fallback to temporary URLs
                 console.warn('[EnhancedImageUploadService] Using temporary URLs as fallback');
                 return await this.tempUrlService.uploadImage(file, type);
             }

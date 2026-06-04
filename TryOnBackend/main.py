@@ -2,8 +2,8 @@ from fastapi import FastAPI
 import uvicorn
 from comfy_behind_api import get_output
 import requests
-from urllib.parse import quote
 from fastapi.middleware.cors import CORSMiddleware
+from utils import CLOUDINARY_UPLOAD_URL, CLOUDINARY_UPLOAD_PRESET
 
 app = FastAPI()
 
@@ -26,12 +26,8 @@ app.add_middleware(
 
 @app.get("/output")
 def complete_run(subject_url : str, clothes_url : str):
-
-    cloud_name = 'dukgi26uv'
-    upload_preset = 'try-on-not-secure'
-    upload_url = f"https://api.cloudinary.com/v1_1/{cloud_name}/image/upload"
     payload = {
-        "upload_preset": upload_preset,
+        "upload_preset": CLOUDINARY_UPLOAD_PRESET,
         "tags": "unsigned, from_script"
     }
 
@@ -42,7 +38,7 @@ def complete_run(subject_url : str, clothes_url : str):
         files = {
             "file": image
         }
-        response = requests.post(upload_url, files = files, data = payload)
+        response = requests.post(CLOUDINARY_UPLOAD_URL, files=files, data=payload)
         result = response.json()
         image_urls.append(result['secure_url'])
     return {"imageUrl": image_urls}

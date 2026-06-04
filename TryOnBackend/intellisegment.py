@@ -4,8 +4,12 @@ from dotenv import load_dotenv
 from pydantic import BaseModel
 import json
 import base64
-import mimetypes
 import requests
+
+from utils import guess_mime_type
+
+load_dotenv()
+
 
 def get_uri(image_url: str):
     response = requests.get(image_url)
@@ -13,12 +17,11 @@ def get_uri(image_url: str):
     image_bytes = response.content
     image_encoded = base64.b64encode(image_bytes).decode('utf-8')
 
-    image_ext, _ = mimetypes.guess_type(image_url)
+    image_ext = guess_mime_type(image_url)
     data_uri = f"data:{image_ext};base64,{image_encoded}" 
     return data_uri
 
 def get_segments(subject_url: str, clothes_url : str):
-    load_dotenv()
     client = Groq(api_key = os.environ.get("GROQ_API_KEY"))
 
     subject_uri = get_uri(subject_url)

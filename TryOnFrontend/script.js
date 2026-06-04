@@ -1,3 +1,33 @@
+// -- shared helpers --------------------------------------------------------
+
+function getScrollProgress() {
+    const scrollY = window.scrollY;
+    const pageHeight = document.documentElement.scrollHeight - window.innerHeight;
+    return { scrollY, scrollProgress: scrollY / pageHeight };
+}
+
+function getUploadArea(type) {
+    return type === 'subject'
+        ? document.getElementById('fileUploadArea')
+        : document.getElementById('fileUploadAreaClothing');
+}
+
+function downloadBlob(imageUrl, filename) {
+    fetch(imageUrl)
+        .then(response => response.blob())
+        .then(blob => {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        })
+        .catch(() => alert('Could not download the image.'));
+}
+
+// -- scroll animations -----------------------------------------------------
+
 function updateScrollAnimations() {
     const shape = document.getElementById('floatingShape');
     const curtainLeft = document.querySelector('.curtain-left');
@@ -7,7 +37,7 @@ function updateScrollAnimations() {
 
     if (!shape || !curtainLeft || !curtainRight || !backgroundLayer || !heroContent || !scrollIndicator) return;
 
-    const scrollY = window.scrollY;
+    const { scrollY, scrollProgress } = getScrollProgress();
 
     if (scrollY > 0) {
         shape.style.animation = 'none';
@@ -15,18 +45,13 @@ function updateScrollAnimations() {
         shape.style.animation = 'float 6s ease-in-out infinite';
     }
 
-    const pageHeight = document.documentElement.scrollHeight - window.innerHeight;
-    const scrollProgress = scrollY / pageHeight;
-
     // Animate floating shape - make it wider as we scroll
     const rotationX = scrollProgress * 360;
     const rotationY = scrollProgress * 180;
     const scale = 1 + (scrollProgress * 0.5);
-    const scaleX = 1 + (scrollProgress * 2); // Make it wider on X axis
-    const scaleY = 1 + (scrollProgress * 0.3); // Slightly taller on Y axis
+    const scaleX = 1 + (scrollProgress * 2);
+    const scaleY = 1 + (scrollProgress * 0.3);
     
-    // Calculate opacity fade-out based on scroll progress
-    // Cube starts fading at 0% scroll and is fully transparent at 100% scroll
     const opacity = Math.max(0, 1 - scrollProgress);
     
     shape.style.transform = `
@@ -36,16 +61,15 @@ function updateScrollAnimations() {
         scale3d(${Math.min(scaleX, 3)}, ${Math.min(scaleY, 1.8)}, ${Math.min(scale, 1.5)})
     `;
     
-    // Apply opacity to each face individually to maintain 3D effect
     const faces = shape.querySelectorAll('.shape-face');
     faces.forEach(face => {
         face.style.opacity = opacity;
     });
 
-    // Animate curtains - start opening immediately when scrolling
-    const animationEndScroll = 500; // Pixels to scroll to fully open curtains
+    // Animate curtains
+    const animationEndScroll = 500;
     let curtainScale = 1 - (scrollY / animationEndScroll);
-    curtainScale = Math.max(0, Math.min(1, curtainScale)); // Clamp between 0 and 1
+    curtainScale = Math.max(0, Math.min(1, curtainScale));
 
     curtainLeft.style.transform = `scaleX(${curtainScale})`;
     curtainRight.style.transform = `scaleX(${curtainScale})`;
@@ -57,8 +81,8 @@ function updateScrollAnimations() {
     }
 
     // Animate hero content fade out
-    const heroFadeStart = 100; // Start fading out after 100px scroll
-    const heroFadeEnd = 300; // Fully faded out by 300px scroll
+    const heroFadeStart = 100;
+    const heroFadeEnd = 300;
 
     if (scrollY > heroFadeStart) {
         const fadeProgress = Math.min(1, (scrollY - heroFadeStart) / (heroFadeEnd - heroFadeStart));
@@ -80,7 +104,6 @@ function setupScrollAnimations() {
     const outputSection = document.getElementById('outputSection');
     
     if (inputSection && outputSection) {
-        // Start with sections invisible
         inputSection.style.opacity = '0';
         outputSection.style.opacity = '0';
         inputSection.style.transition = 'opacity 1.5s ease-out';
@@ -97,61 +120,50 @@ function handleScrollFadeIn() {
     
     if (!inputSection || !outputSection || !generateBtn || !shape) return;
     
-    // Calculate cube opacity (same logic as in updateScrollAnimations)
-    const scrollY = window.scrollY;
-    const pageHeight = document.documentElement.scrollHeight - window.innerHeight;
-    const scrollProgress = scrollY / pageHeight;
+    const { scrollProgress } = getScrollProgress();
     const cubeOpacity = Math.max(0, 1 - scrollProgress);
     
-    // Only start showing containers when cube opacity drops below threshold
-    const cubeOpacityThreshold = 0.1; // Lower threshold - containers appear when cube is almost gone
+    const cubeOpacityThreshold = 0.1;
     
     if (cubeOpacity <= cubeOpacityThreshold) {
-        // Calculate how much the cube has faded beyond the threshold
         const fadeProgress = (cubeOpacityThreshold - cubeOpacity) / cubeOpacityThreshold;
         
-        // Fade in input section first
         const inputOpacity = Math.min(1, fadeProgress * 1.5);
         inputSection.style.opacity = inputOpacity;
-        const inputX = window.innerWidth * -0.06; // Input horizontal position - MODIFY THIS (-0.1 = 10% left)
-        const inputY = window.innerHeight * 0.25; // Input vertical offset - MODIFY THIS
+        const inputX = window.innerWidth * -0.06;
+        const inputY = window.innerHeight * 0.25;
         inputSection.style.transform = `translateX(${inputX}px) translateY(${inputY}px)`;
         
-        // Fade in output section with a slight delay
         const outputFadeProgress = Math.max(0, fadeProgress - 0.3);
         const outputOpacity = Math.min(1, outputFadeProgress * 1.5);
         outputSection.style.opacity = outputOpacity;
-        const outputX = window.innerWidth * 0.057; // Output horizontal position - MODIFY THIS (0.1 = 10% right)
-        const outputY = window.innerHeight * 0.25; // Output vertical offset - MODIFY THIS
+        const outputX = window.innerWidth * 0.057;
+        const outputY = window.innerHeight * 0.25;
         outputSection.style.transform = `translateX(${outputX}px) translateY(${outputY}px)`;
         
-        // Position the "Try It On" button
         const buttonOpacity = Math.min(1, fadeProgress * 1.2);
         generateBtn.style.opacity = buttonOpacity;
-        const buttonX = window.innerWidth * 0; // Button horizontal position - MODIFY THIS (0 = center)
-        const buttonY = window.innerHeight * 0.06; // Button vertical position - MODIFY THIS (0.2 = 20% down)
+        const buttonX = window.innerWidth * 0;
+        const buttonY = window.innerHeight * 0.06;
         generateBtn.style.transform = `translateX(${buttonX}px) translateY(${buttonY}px)`;
     } else {
-        // Keep sections invisible and positioned
         inputSection.style.opacity = '0';
-        const inputX = window.innerWidth * -0.1; // Same horizontal position when hidden
-        const inputY = 0; // Same vertical offset when hidden
-        inputSection.style.transform = `translateX(${inputX}px) translateY(${inputY}px)`;
+        const inputX = window.innerWidth * -0.1;
+        inputSection.style.transform = `translateX(${inputX}px) translateY(0px)`;
         
         outputSection.style.opacity = '0';
-        const outputX = window.innerWidth * 0.1; // Same horizontal position when hidden
-        const outputY = 0; // Same vertical offset when hidden
-        outputSection.style.transform = `translateX(${outputX}px) translateY(${outputY}px)`;
+        const outputX = window.innerWidth * 0.1;
+        outputSection.style.transform = `translateX(${outputX}px) translateY(0px)`;
         
-        // Keep button hidden and positioned
         generateBtn.style.opacity = '0';
-        const buttonX = window.innerWidth * 0; // Same horizontal position when hidden
-        const buttonY = window.innerHeight * 0.2; // Same vertical position when hidden
+        const buttonX = window.innerWidth * 0;
+        const buttonY = window.innerHeight * 0.2;
         generateBtn.style.transform = `translateX(${buttonX}px) translateY(${buttonY}px)`;
     }
 }
 
-// Mock image generation
+// -- image generation -------------------------------------------------------
+
 async function generateImage() {
     const fileInput = document.getElementById('file-input');
     const fileInputClothing = document.getElementById('file-input-clothing');
@@ -187,9 +199,8 @@ async function generateImage() {
     }
 
     try {
-        // Initialize Cloudinary image upload service
         const imageUploadService = new ImageUploadService();
-        window.imageUploadService = imageUploadService; // Store globally for access
+        window.imageUploadService = imageUploadService;
         
         const userImageFile = fileInput.files[0];
         const clothingImageFile = fileInputClothing.files[0];
@@ -215,23 +226,19 @@ async function generateImage() {
         console.log('User image Cloudinary URL:', userImageResult.url);
         console.log('Clothing image Cloudinary URL:', clothingImageResult.url);
         
-        // Store URLs globally for access
         window.uploadedImages = {
             subjectImageUrl: userImageResult.url,
             clothingImageUrl: clothingImageResult.url
         };
 
-        // Show uploaded URLs in UI
         showUploadedUrl(userImageResult.url, 'subject');
         showUploadedUrl(clothingImageResult.url, 'clothing');
 
         generateBtn.textContent = 'Sending to try-on service...';
         
-        // Encode URLs for GET request parameters
         const encodedSubjectUrl = encodeURIComponent(userImageResult.url);
         const encodedClothesUrl = encodeURIComponent(clothingImageResult.url);
         
-        // Send GET request to your main.py backend
         const backendUrl = `http://127.0.0.1:8100/output?subject_url=${encodedSubjectUrl}&clothes_url=${encodedClothesUrl}`;
         
         console.log('Sending request to backend:', backendUrl);
@@ -252,7 +259,6 @@ async function generateImage() {
 
         console.log('Received image URLs from backend:', resultImageUrls);
         
-        // Handle both single URL (string) and multiple URLs (array)
         const imageUrls = Array.isArray(resultImageUrls) ? resultImageUrls : [resultImageUrls];
         
         if (!imageUrls.length || !imageUrls.every(url => {
@@ -262,15 +268,13 @@ async function generateImage() {
             throw new Error('Invalid image URLs received from backend');
         }
 
-        // Store all generated image URLs globally
         window.generatedImageUrls = imageUrls.map(url => url.replace(/^"|"$/g, ''));
         
         loadingAnimation.classList.remove('active');
         
-        const imageContainer = document.getElementById('imageContainer');
-        imageContainer.innerHTML = ''; 
+        const imgContainer = document.getElementById('imageContainer');
+        imgContainer.innerHTML = ''; 
         
-        // Create grid container for multiple images
         const gridContainer = document.createElement('div');
         gridContainer.className = 'image-grid';
         
@@ -301,12 +305,10 @@ async function generateImage() {
             img.onload = () => {
                 loadedImages++;
                 if (loadedImages === totalImages) {
-                    // All images loaded
                     const note = `${totalImages} custom look${totalImages > 1 ? 's have' : ' has'} been generated using AI try-on technology!`;
                     stylistNotes.textContent = note;
                     stylistNotes.classList.add('visible');
 
-                    // Update download button text based on number of images
                     const downloadBtnElement = document.getElementById('downloadBtn');
                     if (totalImages > 1) {
                         downloadBtnElement.textContent = `Save All ${totalImages} Looks`;
@@ -329,15 +331,13 @@ async function generateImage() {
             };
         });
         
-        imageContainer.appendChild(gridContainer);
+        imgContainer.appendChild(gridContainer);
     } catch (error) {
         console.error('Try-on processing failed:', error);
         alert(`Try-on processing failed: ${error.message}. Please try again.`);
         
-        // Log error for debugging
         console.error('Cloudinary upload or processing error:', error);
         
-        // Reset UI state
         generateBtn.textContent = 'Try It On';
         generateBtn.classList.remove('loading');
         generateBtn.disabled = false;
@@ -346,52 +346,54 @@ async function generateImage() {
     }
 }
 
-// Download single image function
+// -- download helpers -------------------------------------------------------
+
 function downloadSingleImage(imageUrl, index) {
-    fetch(imageUrl)
-        .then(response => response.blob())
-        .then(blob => {
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = `my-new-look-${index}.jpg`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        })
-        .catch(() => alert('Could not download the image.'));
+    downloadBlob(imageUrl, `my-new-look-${index}.jpg`);
 }
 
-// Download all images function
 function downloadImage() {
     if (window.generatedImageUrls && window.generatedImageUrls.length > 0) {
         if (window.generatedImageUrls.length === 1) {
-            // Single image - download directly
             downloadSingleImage(window.generatedImageUrls[0], 1);
         } else {
-            // Multiple images - download all
             window.generatedImageUrls.forEach((imageUrl, index) => {
                 setTimeout(() => {
                     downloadSingleImage(imageUrl, index + 1);
-                }, index * 500); // Stagger downloads by 500ms
+                }, index * 500);
             });
         }
     } else if (window.generatedImageData) {
-        // Fallback for backward compatibility
-        fetch(window.generatedImageData)
-            .then(response => response.blob())
-            .then(blob => {
-                const link = document.createElement('a');
-                link.href = URL.createObjectURL(blob);
-                link.download = 'my-new-look.jpg';
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-            })
-            .catch(() => alert('Could not download the image.'));
+        downloadBlob(window.generatedImageData, 'my-new-look.jpg');
     }
 }
 
-// Handle file input appearance
+// -- file input handling ----------------------------------------------------
+
+function handleFileInputChange(fileInput, uploadText, uploadArea, type) {
+    if (fileInput.files.length > 0) {
+        const file = fileInput.files[0];
+        const imageUploadService = new ImageUploadService();
+
+        try {
+            imageUploadService.validateImageFile(file);
+
+            uploadText.textContent = `File selected: ${file.name} (${imageUploadService.formatFileSize(file.size)})`;
+            uploadArea.classList.add('has-file');
+
+            showImagePreview(file, type);
+        } catch (error) {
+            uploadText.textContent = `Error: ${error.message}`;
+            uploadArea.classList.remove('has-file');
+            hideImagePreview(type);
+        }
+    } else {
+        uploadText.textContent = 'Click or drag to upload';
+        uploadArea.classList.remove('has-file');
+        hideImagePreview(type);
+    }
+}
+
 function setupFileInput() {
     const fileInput = document.getElementById('file-input');
     const fileUploadArea = document.getElementById('fileUploadArea');
@@ -401,58 +403,12 @@ function setupFileInput() {
     const fileUploadAreaClothing = document.getElementById('fileUploadAreaClothing');
     const fileUploadTextClothing = document.getElementById('fileUploadTextClothing');
 
-    fileInput.addEventListener('change', async () => {
-        if (fileInput.files.length > 0) {
-            const file = fileInput.files[0];
-            const imageUploadService = new ImageUploadService();
-            
-            try {
-                // Validate file
-                imageUploadService.validateImageFile(file);
-                
-                fileUploadText.textContent = `File selected: ${file.name} (${imageUploadService.formatFileSize(file.size)})`;
-                fileUploadArea.classList.add('has-file');
-                
-                // Show preview
-                showImagePreview(file, 'subject');
-                
-            } catch (error) {
-                fileUploadText.textContent = `Error: ${error.message}`;
-                fileUploadArea.classList.remove('has-file');
-                hideImagePreview('subject');
-            }
-        } else {
-            fileUploadText.textContent = 'Click or drag to upload';
-            fileUploadArea.classList.remove('has-file');
-            hideImagePreview('subject');
-        }
+    fileInput.addEventListener('change', () => {
+        handleFileInputChange(fileInput, fileUploadText, fileUploadArea, 'subject');
     });
 
-    fileInputClothing.addEventListener('change', async () => {
-        if (fileInputClothing.files.length > 0) {
-            const file = fileInputClothing.files[0];
-            const imageUploadService = new ImageUploadService();
-            
-            try {
-                // Validate file
-                imageUploadService.validateImageFile(file);
-                
-                fileUploadTextClothing.textContent = `File selected: ${file.name} (${imageUploadService.formatFileSize(file.size)})`;
-                fileUploadAreaClothing.classList.add('has-file');
-                
-                // Show preview
-                showImagePreview(file, 'clothing');
-                
-            } catch (error) {
-                fileUploadTextClothing.textContent = `Error: ${error.message}`;
-                fileUploadAreaClothing.classList.remove('has-file');
-                hideImagePreview('clothing');
-            }
-        } else {
-            fileUploadTextClothing.textContent = 'Click or drag to upload';
-            fileUploadAreaClothing.classList.remove('has-file');
-            hideImagePreview('clothing');
-        }
+    fileInputClothing.addEventListener('change', () => {
+        handleFileInputChange(fileInputClothing, fileUploadTextClothing, fileUploadAreaClothing, 'clothing');
     });
 }
 
@@ -474,11 +430,11 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 
-// Image preview functions
+// -- image preview / URL display -------------------------------------------
+
 function showImagePreview(file, type) {
     const reader = new FileReader();
     reader.onload = function(e) {
-        // Create or update preview
         let previewId = `preview-${type}`;
         let existingPreview = document.getElementById(previewId);
         
@@ -494,11 +450,7 @@ function showImagePreview(file, type) {
             <p style="font-size: 12px; color: #666; margin: 5px 0;">Preview</p>
         `;
         
-        const uploadArea = type === 'subject' ? 
-            document.getElementById('fileUploadArea') : 
-            document.getElementById('fileUploadAreaClothing');
-        
-        uploadArea.appendChild(preview);
+        getUploadArea(type).appendChild(preview);
     };
     reader.readAsDataURL(file);
 }
@@ -514,7 +466,6 @@ function hideImagePreview(type) {
 function showUploadedUrl(url, type) {
     console.log(`${type} image URL:`, url);
     
-    // Add UI element to show the URL
     const urlDisplay = document.createElement('div');
     urlDisplay.className = 'url-display';
     urlDisplay.innerHTML = `
@@ -523,18 +474,14 @@ function showUploadedUrl(url, type) {
         </p>
     `;
     
-    const uploadArea = type === 'subject' ? 
-        document.getElementById('fileUploadArea') : 
-        document.getElementById('fileUploadAreaClothing');
+    const uploadArea = getUploadArea(type);
     
-    // Remove existing URL display
     const existing = uploadArea.querySelector('.url-display');
     if (existing) existing.remove();
     
     uploadArea.appendChild(urlDisplay);
 }
 
-// Function to get uploaded image URLs
 function getUploadedImageUrls() {
     return window.uploadedImages || {
         subjectImageUrl: null,
@@ -542,18 +489,15 @@ function getUploadedImageUrls() {
     };
 }
 
-// Function to clear uploaded images
 function clearUploadedImages() {
     window.uploadedImages = {
         subjectImageUrl: null,
         clothingImageUrl: null
     };
     
-    // Clear previews
     hideImagePreview('subject');
     hideImagePreview('clothing');
     
-    // Clear URL displays
     const urlDisplays = document.querySelectorAll('.url-display');
     urlDisplays.forEach(display => display.remove());
 }
