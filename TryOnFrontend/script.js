@@ -514,15 +514,6 @@ function hideImagePreview(type) {
 function showUploadedUrl(url, type) {
     console.log(`${type} image URL:`, url);
     
-    // Add UI element to show the URL
-    const urlDisplay = document.createElement('div');
-    urlDisplay.className = 'url-display';
-    urlDisplay.innerHTML = `
-        <p style="font-size: 11px; color: #007bff; margin: 5px 0; word-break: break-all; background: #f8f9fa; padding: 5px; border-radius: 4px;">
-            <strong>Uploaded:</strong> <a href="${url}" target="_blank" style="color: #007bff;">${url.substring(0, 50)}...</a>
-        </p>
-    `;
-    
     const uploadArea = type === 'subject' ? 
         document.getElementById('fileUploadArea') : 
         document.getElementById('fileUploadAreaClothing');
@@ -530,7 +521,27 @@ function showUploadedUrl(url, type) {
     // Remove existing URL display
     const existing = uploadArea.querySelector('.url-display');
     if (existing) existing.remove();
-    
+
+    // Build DOM elements safely to prevent XSS via URL injection
+    const urlDisplay = document.createElement('div');
+    urlDisplay.className = 'url-display';
+
+    const p = document.createElement('p');
+    p.style.cssText = 'font-size: 11px; color: #007bff; margin: 5px 0; word-break: break-all; background: #f8f9fa; padding: 5px; border-radius: 4px;';
+
+    const strong = document.createElement('strong');
+    strong.textContent = 'Uploaded: ';
+    p.appendChild(strong);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.style.color = '#007bff';
+    a.textContent = url.length > 50 ? url.substring(0, 50) + '...' : url;
+    p.appendChild(a);
+
+    urlDisplay.appendChild(p);
     uploadArea.appendChild(urlDisplay);
 }
 

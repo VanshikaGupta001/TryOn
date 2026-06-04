@@ -4,6 +4,7 @@ import json
 import random
 import urllib.parse
 import urllib.request
+from urllib.parse import urlparse
 from PIL import Image
 import io
 import mimetypes
@@ -12,6 +13,17 @@ import os
 from intellisegment import get_segments
 from node_id_map import NodeIDs
 load_dotenv()
+
+BLOCKED_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "169.254.169.254", "metadata.google.internal"}
+
+
+def _validate_url(url: str) -> None:
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError(f"URL scheme '{parsed.scheme}' not allowed")
+    hostname = parsed.hostname or ""
+    if hostname in BLOCKED_HOSTS or hostname.startswith("10.") or hostname.startswith("192.168.") or hostname.startswith("172."):
+        raise ValueError("URLs pointing to internal/private networks are not allowed")
 
 nodes = NodeIDs()
 
@@ -110,6 +122,9 @@ def run(ws, prompt, node_id):
 
 # Prompt Generation
 def get_output(subject_image_url, clothes_image_url):
+    _validate_url(subject_image_url)
+    _validate_url(clothes_image_url)
+
     subject_name = subject_image_url.split('/')[-1]
     clothes_name = clothes_image_url.split('/')[-1]
 
