@@ -326,6 +326,13 @@ async function generateImage() {
             
             img.onerror = () => {
                 console.error(`Failed to load image ${index + 1}:`, cleanImageUrl);
+                loadedImages++;
+                imageItem.innerHTML = '<p style="color: #e74c3c; padding: 20px;">Failed to load image</p>';
+                if (loadedImages === totalImages) {
+                    generateBtn.textContent = 'Try It On';
+                    generateBtn.classList.remove('loading');
+                    generateBtn.disabled = false;
+                }
             };
         });
         
@@ -349,7 +356,12 @@ async function generateImage() {
 // Download single image function
 function downloadSingleImage(imageUrl, index) {
     fetch(imageUrl)
-        .then(response => response.blob())
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`Download failed: ${response.status} ${response.statusText}`);
+            }
+            return response.blob();
+        })
         .then(blob => {
             const link = document.createElement('a');
             link.href = URL.createObjectURL(blob);
@@ -358,7 +370,10 @@ function downloadSingleImage(imageUrl, index) {
             link.click();
             document.body.removeChild(link);
         })
-        .catch(() => alert('Could not download the image.'));
+        .catch(error => {
+            console.error(`Download failed for image ${index}:`, error);
+            alert(`Could not download image ${index}: ${error.message}`);
+        });
 }
 
 // Download all images function
@@ -378,7 +393,12 @@ function downloadImage() {
     } else if (window.generatedImageData) {
         // Fallback for backward compatibility
         fetch(window.generatedImageData)
-            .then(response => response.blob())
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`Download failed: ${response.status} ${response.statusText}`);
+                }
+                return response.blob();
+            })
             .then(blob => {
                 const link = document.createElement('a');
                 link.href = URL.createObjectURL(blob);
@@ -387,7 +407,10 @@ function downloadImage() {
                 link.click();
                 document.body.removeChild(link);
             })
-            .catch(() => alert('Could not download the image.'));
+            .catch(error => {
+                console.error('Download failed:', error);
+                alert(`Could not download the image: ${error.message}`);
+            });
     }
 }
 
@@ -499,6 +522,9 @@ function showImagePreview(file, type) {
             document.getElementById('fileUploadAreaClothing');
         
         uploadArea.appendChild(preview);
+    };
+    reader.onerror = function() {
+        console.error('Failed to read file for preview:', file.name);
     };
     reader.readAsDataURL(file);
 }
