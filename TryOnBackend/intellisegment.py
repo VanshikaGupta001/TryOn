@@ -1,3 +1,5 @@
+from urllib.parse import urlparse
+
 from groq import Groq
 import os
 from dotenv import load_dotenv
@@ -7,7 +9,20 @@ import base64
 import mimetypes
 import requests
 
+BLOCKED_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "169.254.169.254", "metadata.google.internal"}
+
+
+def _validate_url(url: str) -> None:
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError(f"URL scheme '{parsed.scheme}' not allowed")
+    hostname = parsed.hostname or ""
+    if hostname in BLOCKED_HOSTS or hostname.startswith("10.") or hostname.startswith("192.168.") or hostname.startswith("172."):
+        raise ValueError("URLs pointing to internal/private networks are not allowed")
+
+
 def get_uri(image_url: str):
+    _validate_url(image_url)
     response = requests.get(image_url)
     response.raise_for_status()
     image_bytes = response.content

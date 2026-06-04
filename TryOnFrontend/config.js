@@ -4,10 +4,12 @@
  */
 window.IMAGE_UPLOAD_CONFIG = {
     // Cloudinary Configuration (Recommended)
+    // IMPORTANT: Set these via environment or replace placeholders before deploying.
+    // Do NOT commit real credentials to version control.
     cloudinary: {
-        cloudName: 'dukgi26uv',        // Replace with your Cloudinary cloud name
-        uploadPreset: 'try-on-not-secure',  // Replace with your upload preset name
-        enabled: true,                       // Set to true to enable Cloudinary uploads
+        cloudName: 'YOUR_CLOUD_NAME',        // Replace with your Cloudinary cloud name
+        uploadPreset: 'YOUR_UPLOAD_PRESET',  // Replace with your upload preset name
+        enabled: false,                      // Set to true after configuring credentials
         folder: 'tryon-images',             // Optional: organize uploads in folders
         maxFileSize: 10 * 1024 * 1024,      // 10MB max file size
         transformation: {
@@ -56,8 +58,8 @@ window.IMAGE_UPLOAD_CONFIG = {
 
     // Debug Configuration
     debug: {
-        enabled: true,                       // Enable debug logging
-        logUploads: true,                   // Log upload events
+        enabled: false,                      // Disable debug logging in production
+        logUploads: false,                  // Log upload events
         logErrors: true,                    // Log error events
         logValidation: false                // Log validation events
     },
